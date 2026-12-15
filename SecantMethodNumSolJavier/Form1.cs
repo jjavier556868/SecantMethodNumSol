@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using SecantMethodNumSolJavier.Models;
 using SecantMethodNumSolJavier.Solvers;
 using SecantMethodNumSolJavier.UI;
@@ -304,5 +304,9 @@ public partial class Form1 : Form
     {
         return double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
             && double.IsFinite(value);
+    }
+
+    private void btnTutorial_Click(object sender, EventArgs e)
+    {
     }
 }

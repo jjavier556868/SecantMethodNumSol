@@ -15,6 +15,8 @@ public sealed class SecantSolver
     private const double MaxCoordinateAbs = 1e7;
     private const double MaxStepAbs = 1e6;
     private const double ResidualTolerance = 1e-2;
+    private const int OscillationWindow = 6;
+    private const double MaxWanderingStepRatio = 1000.0;
 
     public SecantResult Solve(
         string fxExpression,
@@ -34,7 +36,7 @@ public sealed class SecantSolver
         }
 
         if (!double.IsFinite(eaTolerance) || eaTolerance < 0)
-            throw new ArgumentOutOfRangeException(nameof(eaTolerance), "Error tolerance cannot be negative.");
+            throw new ArgumentOutOfRangeException(nameof(eaTolerance), "Error tolerance (Ea) cannot be negative.");
 
         if (maxIterations.HasValue && maxIterations.Value <= 0)
             throw new ArgumentOutOfRangeException(nameof(maxIterations), "Number of iterations (k) must be greater than 0.");
@@ -44,6 +46,8 @@ public sealed class SecantSolver
 
         var evaluator = new ExpressionEvaluator(fxExpression);
         var iterations = new List<SecantIteration>();
+        var recentSteps = new List<double>();
+        var recentErrors = new List<double>();
 
         double currX1 = x1;
         double currX2 = x2;
@@ -52,11 +56,11 @@ public sealed class SecantSolver
         double? currentError = null;
         bool converged = false;
         bool stalledWithoutRoot = false;
+        bool nonConvergingDetected = false;
 
-        string metricSymbol = errorMetric == ErrorMetricType.RelativePercent ? "Re" : "Ea";
         string status = hasExplicitLimit
-            ? $"Stopped after {iterationLimit} iteration(s) without meeting {metricSymbol} tolerance."
-            : $"Reached safety limit ({SafetyMaxIterations} iterations) without meeting {metricSymbol} tolerance.";
+            ? $"Stopped after {iterationLimit} iteration(s) without meeting Ea tolerance."
+            : $"Reached safety limit ({SafetyMaxIterations} iterations) without meeting Ea tolerance.";
 
         for (int k = 0; k < iterationLimit; k++)
         {
@@ -75,7 +79,10 @@ public sealed class SecantSolver
             if (double.IsNaN(xNew) || double.IsInfinity(xNew))
                 throw new ArithmeticException($"Iteration k = {k} produced a non-finite value.");
 
-            if (Math.Abs(xNew) > MaxCoordinateAbs || Math.Abs(xNew - currX2) > MaxStepAbs)
+            double step = xNew - currX2;
+            double absStep = Math.Abs(step);
+
+            if (Math.Abs(xNew) > MaxCoordinateAbs || absStep > MaxStepAbs)
             {
                 throw new ArithmeticException(
                     $"Secant method diverged or took an out-of-range jump at iteration k = {k} (xnew = {xNew:G6}). Try closer initial guesses.");
@@ -83,7 +90,6 @@ public sealed class SecantSolver
 
             double fxNew = evaluator.Evaluate(xNew);
 
-            // k = 0 has no prior iteration value to compare against
             double? stepError = null;
             bool errorConditionMet = false;
             bool nearZeroFunction = false;
@@ -104,7 +110,38 @@ public sealed class SecantSolver
                     && double.IsFinite(stepError.Value)
                     && stepError.Value <= eaTolerance;
                 nearZeroFunction = Math.Abs(fxNew) <= ResidualTolerance;
-                meetsTolerance = errorConditionMet && nearZeroFunction;
+
+                recentSteps.Add(step);
+                if (recentSteps.Count > OscillationWindow)
+                    recentSteps.RemoveAt(0);
+
+                if (stepError.HasValue && double.IsFinite(stepError.Value))
+                {
+                    recentErrors.Add(stepError.Value);
+                    if (recentErrors.Count > OscillationWindow)
+                        recentErrors.RemoveAt(0);
+                }
+
+                // Detect wandering jumps when using y-based error on functions that jump far in x
+                bool wanderingStep = errorBasis == ErrorBasisType.FunctionDifference
+                    && eaTolerance > 0
+                    && absStep > Math.Max(10.0, eaTolerance * MaxWanderingStepRatio);
+
+                // Detect back-and-forth oscillation where steps flip sign and error isn't shrinking
+                bool oscillating = IsOscillatingWithoutProgress(recentSteps, recentErrors, eaTolerance);
+
+                if (wanderingStep || oscillating)
+                {
+                    nonConvergingDetected = true;
+                    status = wanderingStep
+                        ? $"Non-converging behavior at k = {k}: large step in x ({xNew:G6}) while using |y_new - y_old|."
+                        : $"Non-converging oscillation detected around k = {k} (xnew = {xNew:G6}). Try closer initial guesses.";
+                    meetsTolerance = false;
+                }
+                else
+                {
+                    meetsTolerance = errorConditionMet && nearZeroFunction;
+                }
             }
 
             iterations.Add(new SecantIteration
@@ -125,31 +162,56 @@ public sealed class SecantSolver
             currX1 = currX2;
             currX2 = xNew;
 
+            if (nonConvergingDetected)
+                break;
+
             if (meetsTolerance)
             {
                 converged = true;
-                status = $"Converged at iteration k = {k} ({metricSymbol} <= {eaTolerance}).";
+                status = $"Converged in {k} iteration(s) (Ea <= {eaTolerance}).";
                 break;
             }
 
             if (errorConditionMet && !nearZeroFunction)
             {
                 stalledWithoutRoot = true;
-                status = $"Error met {metricSymbol} tolerance at iteration k = {k}, but f(xnew) = {fxNew:G6} is not near 0 (possible out-of-range stall).";
+                status = $"Error met Ea tolerance at iteration k = {k}, but f(xnew) = {fxNew:G6} is not near 0 (possible out-of-range stall).";
                 break;
             }
         }
 
-        double lastRoot = iterations.Count > 0 ? iterations[^1].XNew : currX2;
-
         return new SecantResult
         {
-            Root = lastRoot,
+            Root = currX2,
             FinalError = currentError.HasValue && double.IsFinite(currentError.Value) ? currentError.Value : null,
             IterationsExecuted = iterations.Count,
-            Converged = converged && !stalledWithoutRoot,
+            Converged = converged && !stalledWithoutRoot && !nonConvergingDetected,
             StatusMessage = status
         }.WithIterations(iterations);
+    }
+
+    private static bool IsOscillatingWithoutProgress(
+        IReadOnlyList<double> recentSteps,
+        IReadOnlyList<double> recentErrors,
+        double eaTolerance)
+    {
+        if (recentSteps.Count < OscillationWindow || recentErrors.Count < OscillationWindow)
+            return false;
+
+        int signChanges = 0;
+        for (int i = 1; i < recentSteps.Count; i++)
+        {
+            if (Math.Sign(recentSteps[i]) != 0 && Math.Sign(recentSteps[i - 1]) != 0
+                && Math.Sign(recentSteps[i]) != Math.Sign(recentSteps[i - 1]))
+            {
+                signChanges++;
+            }
+        }
+
+        bool notShrinking = recentErrors[^1] >= recentErrors[0] * 0.95;
+        bool aboveTolerance = recentErrors[^1] > eaTolerance;
+
+        return signChanges >= OscillationWindow - 2 && notShrinking && aboveTolerance;
     }
 
     private static double? ComputeError(
@@ -157,22 +219,25 @@ public sealed class SecantSolver
         double xOld,
         double fxNew,
         double fxOld,
-        ErrorMetricType metric,
-        ErrorBasisType basis)
+        ErrorMetricType errorMetric,
+        ErrorBasisType errorBasis)
     {
-        double diff = basis == ErrorBasisType.VariableDifference
+        double yNew = fxNew;
+        double yOld = fxOld;
+
+        double diff = errorBasis == ErrorBasisType.VariableDifference
             ? Math.Abs(xNew - xOld)
-            : Math.Abs(fxNew - fxOld);
+            : Math.Abs(yNew - yOld);
 
         if (!double.IsFinite(diff))
             return null;
 
-        if (metric == ErrorMetricType.Absolute)
+        if (errorMetric == ErrorMetricType.Absolute)
             return diff;
 
-        double denom = basis == ErrorBasisType.VariableDifference
+        double denom = errorBasis == ErrorBasisType.VariableDifference
             ? Math.Abs(xNew)
-            : Math.Abs(fxNew);
+            : Math.Abs(yNew);
 
         if (denom <= 1e-15 || !double.IsFinite(denom))
             return null;
