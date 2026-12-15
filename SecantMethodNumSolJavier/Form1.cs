@@ -10,11 +10,13 @@ public partial class Form1 : Form
     private const string DefaultRootHeader = "Root at Ea <= ___ is:";
     private const string AbsoluteErrorPlaceholder = "Enter absolute error tolerance...";
     private const string RelativeErrorPlaceholder = "Enter relative error tolerance...";
+    private const int DefaultDecimalPlaces = 6;
+    private const string DecimalPlacesPlaceholder = "6 decimal places by default";
 
     private readonly SecantSolver _solver = new();
     private readonly OutputTableManager _tableManager;
     private readonly SecantGraphManager _graphManager;
-    private readonly ToolTip _splitterToolTip = new();
+    private readonly SplitContainerGripManager _splitterGripManager;
 
     private IReadOnlyList<SecantIteration> _lastIterations = [];
     private SecantResult? _lastResult;
@@ -24,7 +26,8 @@ public partial class Form1 : Form
     private double _lastEa;
     private int? _lastK;
     private ErrorMetricType _lastMetric = ErrorMetricType.Absolute;
-    private int _lastDecimals = 5;
+    private ErrorBasisType _lastBasis = ErrorBasisType.FunctionDifference;
+    private int _lastDecimals = DefaultDecimalPlaces;
 
     public Form1()
     {
@@ -32,51 +35,22 @@ public partial class Form1 : Form
 
         _tableManager = new OutputTableManager(outputTable);
         _graphManager = new SecantGraphManager(graphingTable);
-
-        var splitter = Controls.Find("splitContainer1", true).OfType<SplitContainer>().FirstOrDefault();
-        if (splitter is not null)
-        {
-            StyleSplitter(splitter);
-        }
+        _splitterGripManager = new SplitContainerGripManager(splitContainer1, splitterWidth: 12);
 
         WireEvents();
         ConfigureErrorChoices();
+        ConfigureBasisChoices();
         SyncErrorMetricUI();
+        txtBoxDeciPlaces.PlaceholderText = DecimalPlacesPlaceholder;
         previewEQ.Text = PreviewFormatter.Format(txtBoxFX.Text);
         rootAtEALabel.Text = DefaultRootHeader;
-        lblFXRoot.Text = "0.00000";
+        lblFXRoot.Text = FormatZeroRoot(DefaultDecimalPlaces);
     }
 
-    private void StyleSplitter(SplitContainer splitter)
+    private static string FormatZeroRoot(int decimals)
     {
-        splitter.SplitterWidth = 10;
-        splitter.BackColor = Color.FromArgb(226, 226, 230);
-        _splitterToolTip.SetToolTip(splitter, "Drag up or down to resize Output Table and Graph");
-
-        splitter.Paint += (_, e) =>
-        {
-            Graphics g = e.Graphics;
-            int w = splitter.Width;
-            int h = splitter.Height;
-
-            using var bgBrush = new SolidBrush(Color.FromArgb(226, 226, 230));
-            g.FillRectangle(bgBrush, 0, 0, w, h);
-
-            using var borderPen = new Pen(Color.FromArgb(190, 190, 196), 1);
-            g.DrawLine(borderPen, 0, 0, w, 0);
-            g.DrawLine(borderPen, 0, h - 1, w, h - 1);
-
-            using var dotBrush = new SolidBrush(Color.FromArgb(115, 115, 125));
-            int centerX = w / 2;
-            int centerY = h / 2;
-            int dotSize = 3;
-            int spacing = 8;
-
-            for (int offset = -spacing; offset <= spacing; offset += spacing)
-            {
-                g.FillEllipse(dotBrush, centerX + offset - dotSize / 2, centerY - dotSize / 2, dotSize, dotSize);
-            }
-        };
+        int clamped = Math.Clamp(decimals, 0, 15);
+        return 0.0.ToString($"F{clamped}", CultureInfo.InvariantCulture);
     }
 
     private void ConfigureErrorChoices()
@@ -89,6 +63,26 @@ public partial class Form1 : Form
             comboBoxErrorChoice.Items.Add("Relative Error (%)");
         }
         comboBoxErrorChoice.SelectedIndex = 0;
+    }
+
+    private void ConfigureBasisChoices()
+    {
+        cBoxBasisErrorComp.DropDownStyle = ComboBoxStyle.DropDownList;
+
+        if (cBoxBasisErrorComp.Items.Count == 0)
+        {
+            cBoxBasisErrorComp.Items.Add("|y_new - y_old|");
+            cBoxBasisErrorComp.Items.Add("|x_new - x_old|");
+        }
+
+        cBoxBasisErrorComp.SelectedIndex = 0;
+    }
+
+    private ErrorBasisType GetSelectedBasis()
+    {
+        return cBoxBasisErrorComp.SelectedIndex == 1
+            ? ErrorBasisType.VariableDifference
+            : ErrorBasisType.FunctionDifference;
     }
 
     private void SyncErrorMetricUI()
@@ -119,8 +113,10 @@ public partial class Form1 : Form
     private void BtnCopyRoot_Click(object? sender, EventArgs e)
     {
         string textToCopy = lblFXRoot.Text.Trim();
+        string zeroRoot = FormatZeroRoot(_lastDecimals);
         if (string.IsNullOrWhiteSpace(textToCopy)
-            || textToCopy is "0.00000" or "Error" or "Ea not met")
+            || textToCopy == zeroRoot
+            || textToCopy is "0.00000" or "0.000000" or "Error" or "Ea not met" or "Re not met")
         {
             MessageBox.Show("Solve a valid function first before copying the root.", "Copy Root",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -163,6 +159,7 @@ public partial class Form1 : Form
                 _lastEa,
                 _lastK,
                 _lastMetric,
+                _lastBasis,
                 _lastDecimals,
                 _lastResult);
 
@@ -190,9 +187,10 @@ public partial class Form1 : Form
         txtBoxX1.Text = "1";
         txtBoxX2.Text = "2";
         txtBoxEA.Text = "0.001";
-        txtBoxK.Text = string.Empty; // Optional: runs until Ea is met
-        txtBoxDeciPlaces.Text = "5";
+        txtBoxK.Text = string.Empty;
+        txtBoxDeciPlaces.Text = DefaultDecimalPlaces.ToString(CultureInfo.InvariantCulture);
         comboBoxErrorChoice.SelectedIndex = 0;
+        cBoxBasisErrorComp.SelectedIndex = 0;
         SyncErrorMetricUI();
         previewEQ.Text = PreviewFormatter.Format(txtBoxFX.Text);
         rootAtEALabel.Text = DefaultRootHeader;
@@ -203,16 +201,19 @@ public partial class Form1 : Form
         _lastIterations = [];
         _lastResult = null;
         _lastExpression = string.Empty;
+        _lastDecimals = DefaultDecimalPlaces;
+        _lastBasis = ErrorBasisType.FunctionDifference;
         txtBoxFX.Clear();
         txtBoxX1.Clear();
         txtBoxX2.Clear();
         txtBoxEA.Clear();
         txtBoxK.Clear();
-        txtBoxDeciPlaces.Text = "5";
+        txtBoxDeciPlaces.Text = DefaultDecimalPlaces.ToString(CultureInfo.InvariantCulture);
         comboBoxErrorChoice.SelectedIndex = 0;
+        cBoxBasisErrorComp.SelectedIndex = 0;
         SyncErrorMetricUI();
         rootAtEALabel.Text = DefaultRootHeader;
-        lblFXRoot.Text = "0.00000";
+        lblFXRoot.Text = FormatZeroRoot(DefaultDecimalPlaces);
         _tableManager.Clear();
         _graphManager.Clear();
         previewEQ.Text = PreviewFormatter.Format(null);
@@ -244,7 +245,7 @@ public partial class Form1 : Form
                 k = parsedK;
             }
 
-            int decimals = 5;
+            int decimals = DefaultDecimalPlaces;
             if (!string.IsNullOrWhiteSpace(txtBoxDeciPlaces.Text))
             {
                 if (!int.TryParse(txtBoxDeciPlaces.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out decimals)
@@ -258,7 +259,9 @@ public partial class Form1 : Form
                 ? ErrorMetricType.RelativePercent
                 : ErrorMetricType.Absolute;
 
-            SecantResult result = _solver.Solve(fx, x1, x2, ea, k, metric);
+            ErrorBasisType basis = GetSelectedBasis();
+
+            SecantResult result = _solver.Solve(fx, x1, x2, ea, k, metric, basis);
             _lastIterations = result.Iterations;
             _lastResult = result;
             _lastExpression = fx;
@@ -267,13 +270,15 @@ public partial class Form1 : Form
             _lastEa = ea;
             _lastK = k;
             _lastMetric = metric;
+            _lastBasis = basis;
             _lastDecimals = decimals;
 
+            string symbol = metric == ErrorMetricType.RelativePercent ? "Re" : "Ea";
             string eaFormatted = ea.ToString(CultureInfo.InvariantCulture);
             _tableManager.Populate(result.Iterations, decimals, metric, eaFormatted);
             _graphManager.Render(fx, x1, x2, result.Iterations, result.Root);
 
-            rootAtEALabel.Text = $"Root at Ea <= {eaFormatted} is:";
+            rootAtEALabel.Text = $"Root at {symbol} <= {eaFormatted} is:";
 
             if (result.Converged)
             {
@@ -281,7 +286,7 @@ public partial class Form1 : Form
             }
             else
             {
-                lblFXRoot.Text = "Ea not met";
+                lblFXRoot.Text = $"{symbol} not met";
                 MessageBox.Show(result.StatusMessage, "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }

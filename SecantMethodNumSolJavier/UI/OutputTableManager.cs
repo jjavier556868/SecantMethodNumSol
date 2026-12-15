@@ -163,21 +163,22 @@ public sealed class OutputTableManager
     {
         UpdateHeaders(metric, toleranceDisplayValue ?? "___");
 
-        string fmt = $"F{decimalPlaces}";
+        string fmt = $"F{Math.Clamp(decimalPlaces, 0, 15)}";
         bool isRelative = metric == ErrorMetricType.RelativePercent;
         _grid.Rows.Clear();
 
         foreach (SecantIteration item in iterations)
         {
-            int kIndex = Math.Max(0, item.Iteration - 1);
-            string formattedError = item.Error.ToString(fmt, CultureInfo.InvariantCulture);
-            if (isRelative)
-            {
-                formattedError += "%";
-            }
+            string formattedError = item.Error.HasValue && double.IsFinite(item.Error.Value)
+                ? item.Error.Value.ToString(fmt, CultureInfo.InvariantCulture) + (isRelative ? "%" : string.Empty)
+                : "N/A";
+
+            string condText = item.Error.HasValue && double.IsFinite(item.Error.Value)
+                ? (item.MeetsTolerance ? "Yes" : "No")
+                : "N/A";
 
             int rowIndex = _grid.Rows.Add(
-                kIndex.ToString(CultureInfo.InvariantCulture),
+                item.Iteration.ToString(CultureInfo.InvariantCulture),
                 item.X1.ToString(fmt, CultureInfo.InvariantCulture),
                 item.X2.ToString(fmt, CultureInfo.InvariantCulture),
                 item.XNew.ToString(fmt, CultureInfo.InvariantCulture),
@@ -185,7 +186,7 @@ public sealed class OutputTableManager
                 item.Fx2.ToString(fmt, CultureInfo.InvariantCulture),
                 item.FxNew.ToString(fmt, CultureInfo.InvariantCulture),
                 formattedError,
-                item.MeetsTolerance ? "Yes" : "No"
+                condText
             );
 
             DataGridViewRow row = _grid.Rows[rowIndex];
