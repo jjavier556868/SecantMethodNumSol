@@ -30,6 +30,7 @@
         {
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Form1));
             topPanel = new Panel();
+            label5 = new Label();
             label1 = new Label();
             tableLayoutPanel1 = new TableLayoutPanel();
             tableLayoutPanel2 = new TableLayoutPanel();
@@ -50,6 +51,7 @@
             label3 = new Label();
             label2 = new Label();
             groupBox5 = new GroupBox();
+            checkBoxRound = new CheckBox();
             label9 = new Label();
             cBoxBasisErrorComp = new ComboBox();
             txtBoxDeciPlaces = new TextBox();
@@ -91,12 +93,25 @@
             // topPanel
             // 
             topPanel.BackColor = Color.DarkSlateBlue;
+            topPanel.Controls.Add(label5);
             topPanel.Controls.Add(label1);
             topPanel.Dock = DockStyle.Top;
             topPanel.Location = new Point(0, 0);
             topPanel.Name = "topPanel";
             topPanel.Size = new Size(941, 54);
             topPanel.TabIndex = 0;
+            // 
+            // label5
+            // 
+            label5.Anchor = AnchorStyles.Left;
+            label5.AutoSize = true;
+            label5.Font = new Font("Segoe UI", 9.75F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            label5.ForeColor = SystemColors.Control;
+            label5.Location = new Point(459, 25);
+            label5.Name = "label5";
+            label5.Size = new Size(141, 17);
+            label5.TabIndex = 1;
+            label5.Text = "by John Paulo C. Javier";
             // 
             // label1
             // 
@@ -137,9 +152,9 @@
             tableLayoutPanel2.Location = new Point(3, 3);
             tableLayoutPanel2.Name = "tableLayoutPanel2";
             tableLayoutPanel2.RowCount = 4;
-            tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 400F));
-            tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 86F));
-            tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 70F));
+            tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 420F));
+            tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 94F));
+            tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 63F));
             tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tableLayoutPanel2.Size = new Size(467, 693);
             tableLayoutPanel2.TabIndex = 0;
@@ -149,9 +164,9 @@
             groupBox2.Controls.Add(previewEQ);
             groupBox2.Dock = DockStyle.Fill;
             groupBox2.Font = new Font("Segoe UI Semibold", 14.25F, FontStyle.Bold);
-            groupBox2.Location = new Point(3, 403);
+            groupBox2.Location = new Point(3, 423);
             groupBox2.Name = "groupBox2";
-            groupBox2.Size = new Size(461, 80);
+            groupBox2.Size = new Size(461, 88);
             groupBox2.TabIndex = 1;
             groupBox2.TabStop = false;
             groupBox2.Text = "Preview Eq.";
@@ -173,9 +188,9 @@
             flowLayoutPanel1.Controls.Add(btnExportCSV);
             flowLayoutPanel1.Controls.Add(btnCopyRoot);
             flowLayoutPanel1.Dock = DockStyle.Fill;
-            flowLayoutPanel1.Location = new Point(3, 489);
+            flowLayoutPanel1.Location = new Point(3, 517);
             flowLayoutPanel1.Name = "flowLayoutPanel1";
-            flowLayoutPanel1.Size = new Size(461, 64);
+            flowLayoutPanel1.Size = new Size(461, 57);
             flowLayoutPanel1.TabIndex = 2;
             // 
             // btnSolve
@@ -184,7 +199,7 @@
             btnSolve.Location = new Point(3, 3);
             btnSolve.Name = "btnSolve";
             btnSolve.Size = new Size(68, 53);
-            btnSolve.TabIndex = 8;
+            btnSolve.TabIndex = 10;
             btnSolve.Text = "Solve";
             btnSolve.UseVisualStyleBackColor = true;
             // 
@@ -194,7 +209,7 @@
             btnLoadSample.Location = new Point(77, 3);
             btnLoadSample.Name = "btnLoadSample";
             btnLoadSample.Size = new Size(103, 53);
-            btnLoadSample.TabIndex = 9;
+            btnLoadSample.TabIndex = 11;
             btnLoadSample.Text = "Load Sample";
             btnLoadSample.UseVisualStyleBackColor = true;
             // 
@@ -204,7 +219,7 @@
             btnClear.Location = new Point(186, 3);
             btnClear.Name = "btnClear";
             btnClear.Size = new Size(76, 53);
-            btnClear.TabIndex = 10;
+            btnClear.TabIndex = 12;
             btnClear.Text = "Clear";
             btnClear.UseVisualStyleBackColor = true;
             // 
@@ -214,7 +229,7 @@
             btnExportCSV.Location = new Point(268, 3);
             btnExportCSV.Name = "btnExportCSV";
             btnExportCSV.Size = new Size(79, 53);
-            btnExportCSV.TabIndex = 11;
+            btnExportCSV.TabIndex = 13;
             btnExportCSV.Text = "Export CSV";
             btnExportCSV.UseVisualStyleBackColor = true;
             // 
@@ -224,7 +239,7 @@
             btnCopyRoot.Location = new Point(353, 3);
             btnCopyRoot.Name = "btnCopyRoot";
             btnCopyRoot.Size = new Size(99, 53);
-            btnCopyRoot.TabIndex = 12;
+            btnCopyRoot.TabIndex = 14;
             btnCopyRoot.Text = "Copy Root";
             btnCopyRoot.UseVisualStyleBackColor = true;
             // 
@@ -240,7 +255,7 @@
             tableLayoutPanel3.RowCount = 2;
             tableLayoutPanel3.RowStyles.Add(new RowStyle(SizeType.Percent, 38.83249F));
             tableLayoutPanel3.RowStyles.Add(new RowStyle(SizeType.Percent, 61.16751F));
-            tableLayoutPanel3.Size = new Size(461, 394);
+            tableLayoutPanel3.Size = new Size(461, 414);
             tableLayoutPanel3.TabIndex = 3;
             // 
             // groupBox1
@@ -255,7 +270,7 @@
             groupBox1.Font = new Font("Segoe UI Semibold", 14.25F, FontStyle.Bold);
             groupBox1.Location = new Point(3, 3);
             groupBox1.Name = "groupBox1";
-            groupBox1.Size = new Size(455, 147);
+            groupBox1.Size = new Size(455, 154);
             groupBox1.TabIndex = 0;
             groupBox1.TabStop = false;
             groupBox1.Text = "Inputs";
@@ -319,6 +334,7 @@
             // 
             // groupBox5
             // 
+            groupBox5.Controls.Add(checkBoxRound);
             groupBox5.Controls.Add(label9);
             groupBox5.Controls.Add(cBoxBasisErrorComp);
             groupBox5.Controls.Add(txtBoxDeciPlaces);
@@ -331,18 +347,29 @@
             groupBox5.Controls.Add(labelTypeError);
             groupBox5.Dock = DockStyle.Fill;
             groupBox5.Font = new Font("Segoe UI Semibold", 14.25F, FontStyle.Bold);
-            groupBox5.Location = new Point(3, 156);
+            groupBox5.Location = new Point(3, 163);
             groupBox5.Name = "groupBox5";
-            groupBox5.Size = new Size(455, 235);
+            groupBox5.Size = new Size(455, 248);
             groupBox5.TabIndex = 1;
             groupBox5.TabStop = false;
             groupBox5.Text = "Iteration Settings";
+            // 
+            // checkBoxRound
+            // 
+            checkBoxRound.AutoSize = true;
+            checkBoxRound.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            checkBoxRound.Location = new Point(62, 182);
+            checkBoxRound.Name = "checkBoxRound";
+            checkBoxRound.Size = new Size(330, 25);
+            checkBoxRound.TabIndex = 8;
+            checkBoxRound.Text = "Use actual rounded value for next iteration?";
+            checkBoxRound.UseVisualStyleBackColor = true;
             // 
             // label9
             // 
             label9.AutoSize = true;
             label9.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            label9.Location = new Point(28, 194);
+            label9.Location = new Point(28, 215);
             label9.Name = "label9";
             label9.Size = new Size(193, 21);
             label9.TabIndex = 13;
@@ -353,10 +380,10 @@
             cBoxBasisErrorComp.DropDownStyle = ComboBoxStyle.DropDownList;
             cBoxBasisErrorComp.Font = new Font("Segoe UI", 11.25F, FontStyle.Regular, GraphicsUnit.Point, 0);
             cBoxBasisErrorComp.FormattingEnabled = true;
-            cBoxBasisErrorComp.Location = new Point(230, 192);
+            cBoxBasisErrorComp.Location = new Point(230, 213);
             cBoxBasisErrorComp.Name = "cBoxBasisErrorComp";
             cBoxBasisErrorComp.Size = new Size(196, 28);
-            cBoxBasisErrorComp.TabIndex = 11;
+            cBoxBasisErrorComp.TabIndex = 9;
             // 
             // txtBoxDeciPlaces
             // 
@@ -392,7 +419,7 @@
             txtBoxK.Font = new Font("Segoe UI Emoji", 11.25F);
             txtBoxK.Location = new Point(68, 73);
             txtBoxK.Name = "txtBoxK";
-            txtBoxK.PlaceholderText = "No. of iterations to display?";
+            txtBoxK.PlaceholderText = "No. of iterations to display? (Optional)";
             txtBoxK.Size = new Size(380, 27);
             txtBoxK.TabIndex = 5;
             // 
@@ -443,9 +470,9 @@
             panel1.Controls.Add(rootAtEALabel);
             panel1.Dock = DockStyle.Fill;
             panel1.ForeColor = SystemColors.ControlText;
-            panel1.Location = new Point(3, 559);
+            panel1.Location = new Point(3, 580);
             panel1.Name = "panel1";
-            panel1.Size = new Size(461, 131);
+            panel1.Size = new Size(461, 110);
             panel1.TabIndex = 4;
             // 
             // lblFXRoot
@@ -617,5 +644,7 @@
         private Button btnCopyRoot;
         private Label label9;
         private ComboBox cBoxBasisErrorComp;
+        private CheckBox checkBoxRound;
+        private Label label5;
     }
 }

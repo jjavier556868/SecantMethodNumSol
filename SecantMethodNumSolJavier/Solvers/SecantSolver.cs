@@ -25,7 +25,9 @@ public sealed class SecantSolver
         double eaTolerance,
         int? maxIterations,
         ErrorMetricType errorMetric,
-        ErrorBasisType errorBasis = ErrorBasisType.FunctionDifference)
+        ErrorBasisType errorBasis = ErrorBasisType.FunctionDifference,
+        bool roundToDecimals = false,
+        int decimals = 6)
     {
         if (!double.IsFinite(x1) || !double.IsFinite(x2)
             || Math.Abs(x1) > MaxInitialGuessAbs || Math.Abs(x2) > MaxInitialGuessAbs)
@@ -43,6 +45,7 @@ public sealed class SecantSolver
 
         int iterationLimit = maxIterations ?? SafetyMaxIterations;
         bool hasExplicitLimit = maxIterations.HasValue;
+        int safeDecimals = Math.Clamp(decimals, 0, 15);
 
         var evaluator = new ExpressionEvaluator(fxExpression);
         var iterations = new List<SecantIteration>();
@@ -67,6 +70,12 @@ public sealed class SecantSolver
             double fx1 = evaluator.Evaluate(currX1);
             double fx2 = evaluator.Evaluate(currX2);
 
+            if (roundToDecimals)
+            {
+                fx1 = RoundValue(fx1, safeDecimals);
+                fx2 = RoundValue(fx2, safeDecimals);
+            }
+
             double denominator = fx1 - fx2;
             if (Math.Abs(denominator) < 1e-15)
             {
@@ -79,6 +88,9 @@ public sealed class SecantSolver
             if (double.IsNaN(xNew) || double.IsInfinity(xNew))
                 throw new ArithmeticException($"Iteration k = {k} produced a non-finite value.");
 
+            if (roundToDecimals)
+                xNew = RoundValue(xNew, safeDecimals);
+
             double step = xNew - currX2;
             double absStep = Math.Abs(step);
 
@@ -89,6 +101,8 @@ public sealed class SecantSolver
             }
 
             double fxNew = evaluator.Evaluate(xNew);
+            if (roundToDecimals)
+                fxNew = RoundValue(fxNew, safeDecimals);
 
             double? stepError = null;
             bool errorConditionMet = false;
@@ -188,6 +202,14 @@ public sealed class SecantSolver
             Converged = converged && !stalledWithoutRoot && !nonConvergingDetected,
             StatusMessage = status
         }.WithIterations(iterations);
+    }
+
+    private static double RoundValue(double value, int decimals)
+    {
+        if (!double.IsFinite(value))
+            return value;
+
+        return Math.Round(value, decimals, MidpointRounding.AwayFromZero);
     }
 
     private static bool IsOscillatingWithoutProgress(

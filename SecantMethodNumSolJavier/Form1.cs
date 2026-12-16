@@ -17,6 +17,7 @@ public partial class Form1 : Form
     private readonly OutputTableManager _tableManager;
     private readonly SecantGraphManager _graphManager;
     private readonly SplitContainerGripManager _splitterGripManager;
+    private readonly ToolTip _buttonToolTip = new();
 
     private IReadOnlyList<SecantIteration> _lastIterations = [];
     private SecantResult? _lastResult;
@@ -28,6 +29,7 @@ public partial class Form1 : Form
     private ErrorMetricType _lastMetric = ErrorMetricType.Absolute;
     private ErrorBasisType _lastBasis = ErrorBasisType.FunctionDifference;
     private int _lastDecimals = DefaultDecimalPlaces;
+    private bool _isUpdatingRoundCheckbox;
 
     public Form1()
     {
@@ -37,7 +39,9 @@ public partial class Form1 : Form
         _graphManager = new SecantGraphManager(graphingTable);
         _splitterGripManager = new SplitContainerGripManager(splitContainer1, splitterWidth: 12);
 
+        ConfigureOutputTableSelection();
         WireEvents();
+        ConfigureButtonTooltips();
         ConfigureErrorChoices();
         ConfigureBasisChoices();
         SyncErrorMetricUI();
@@ -45,6 +49,41 @@ public partial class Form1 : Form
         previewEQ.Text = PreviewFormatter.Format(txtBoxFX.Text);
         rootAtEALabel.Text = DefaultRootHeader;
         lblFXRoot.Text = FormatZeroRoot(DefaultDecimalPlaces);
+    }
+
+    private void ConfigureButtonTooltips()
+    {
+        _buttonToolTip.AutoPopDelay = 8000;
+        _buttonToolTip.InitialDelay = 350;
+        _buttonToolTip.ReshowDelay = 150;
+        _buttonToolTip.ShowAlways = true;
+
+        _buttonToolTip.SetToolTip(btnSolve, "Calculate the root using the Secant Method.");
+        _buttonToolTip.SetToolTip(btnLoadSample, "Load sample inputs: f(x) = x^3 - x - 2, x1 = 1, x2 = 2, Ea = 0.001.");
+        _buttonToolTip.SetToolTip(btnClear, "Clear all inputs, table rows, graph plots, and reset defaults.");
+        _buttonToolTip.SetToolTip(btnCopyRoot, "Copy the calculated root value to the clipboard.");
+        _buttonToolTip.SetToolTip(btnExportCSV, "Save the inputs and iteration table to a CSV file.");
+    }
+
+    private void ConfigureOutputTableSelection()
+    {
+        outputTable.SelectionMode = DataGridViewSelectionMode.CellSelect;
+        outputTable.MultiSelect = true;
+        outputTable.ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableWithoutHeaderText;
+
+        var menu = new ContextMenuStrip();
+        var copyCellItem = new ToolStripMenuItem("Copy Cell Value");
+
+        copyCellItem.Click += (_, _) =>
+        {
+            if (outputTable.CurrentCell?.Value is { } val)
+            {
+                Clipboard.SetText(val.ToString() ?? string.Empty);
+            }
+        };
+
+        menu.Items.Add(copyCellItem);
+        outputTable.ContextMenuStrip = menu;
     }
 
     private static string FormatZeroRoot(int decimals)
@@ -102,12 +141,38 @@ public partial class Form1 : Form
         txtBoxFX.TextChanged += (_, _) => previewEQ.Text = PreviewFormatter.Format(txtBoxFX.Text);
         comboBoxErrorChoice.SelectedIndexChanged += (_, _) => SyncErrorMetricUI();
         txtBoxEA.TextChanged += (_, _) => SyncErrorMetricUI();
+        checkBoxRound.CheckedChanged += CheckBoxRound_CheckedChanged;
         btnSolve.Click += BtnSolve_Click;
         btnLoadSample.Click += BtnLoadSample_Click;
         btnClear.Click += BtnClear_Click;
         btnCopyRoot.Click += BtnCopyRoot_Click;
         btnExportCSV.Click += BtnExportCSV_Click;
         outputTable.CellClick += OutputTable_CellClick;
+    }
+
+    private void CheckBoxRound_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (_isUpdatingRoundCheckbox)
+            return;
+
+        bool targetChecked = checkBoxRound.Checked;
+        string actionText = targetChecked
+            ? "enable rounding of all intermediate x and f(x) values to the selected decimal places between iterations?"
+            : "disable intermediate rounding and use full double precision between iterations?";
+
+        DialogResult choice = MessageBox.Show(
+            this,
+            $"Are you sure you want to {actionText}",
+            "Confirm Intermediate Rounding",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (choice != DialogResult.Yes)
+        {
+            _isUpdatingRoundCheckbox = true;
+            checkBoxRound.Checked = !targetChecked;
+            _isUpdatingRoundCheckbox = false;
+        }
     }
 
     private void BtnCopyRoot_Click(object? sender, EventArgs e)
@@ -211,6 +276,9 @@ public partial class Form1 : Form
         txtBoxDeciPlaces.Text = DefaultDecimalPlaces.ToString(CultureInfo.InvariantCulture);
         comboBoxErrorChoice.SelectedIndex = 0;
         cBoxBasisErrorComp.SelectedIndex = 0;
+        _isUpdatingRoundCheckbox = true;
+        checkBoxRound.Checked = false;
+        _isUpdatingRoundCheckbox = false;
         SyncErrorMetricUI();
         rootAtEALabel.Text = DefaultRootHeader;
         lblFXRoot.Text = FormatZeroRoot(DefaultDecimalPlaces);
@@ -260,8 +328,19 @@ public partial class Form1 : Form
                 : ErrorMetricType.Absolute;
 
             ErrorBasisType basis = GetSelectedBasis();
+            bool roundIntermediate = checkBoxRound.Checked;
 
-            SecantResult result = _solver.Solve(fx, x1, x2, ea, k, metric, basis);
+            SecantResult result = _solver.Solve(
+                fx,
+                x1,
+                x2,
+                ea,
+                k,
+                metric,
+                basis,
+                roundIntermediate,
+                decimals);
+
             _lastIterations = result.Iterations;
             _lastResult = result;
             _lastExpression = fx;
@@ -306,7 +385,10 @@ public partial class Form1 : Form
             && double.IsFinite(value);
     }
 
-    private void btnTutorial_Click(object sender, EventArgs e)
+    protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        _buttonToolTip.Dispose();
+        _splitterGripManager.Dispose();
+        base.OnFormClosed(e);
     }
 }
