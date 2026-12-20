@@ -15,6 +15,7 @@ public sealed class SecantSolver
     private const double MaxCoordinateAbs = 1e7;
     private const double MaxStepAbs = 1e6;
     private const double ResidualTolerance = 1e-2;
+    private const double ExactRootTolerance = 1e-12;
     private const int OscillationWindow = 6;
     private const double MaxWanderingStepRatio = 1000.0;
 
@@ -79,6 +80,13 @@ public sealed class SecantSolver
             double denominator = fx1 - fx2;
             if (Math.Abs(denominator) < 1e-15)
             {
+                if (iterations.Count > 0 && Math.Abs(fx2) <= ExactRootTolerance)
+                {
+                    converged = true;
+                    status = $"Root found after {iterations.Count} iteration(s): f(xnew) = 0.";
+                    break;
+                }
+
                 throw new DivideByZeroException(
                     $"Secant division by zero at iteration k = {k}: f(x1) - f(x2) = 0.");
             }
@@ -136,12 +144,10 @@ public sealed class SecantSolver
                         recentErrors.RemoveAt(0);
                 }
 
-                // Detect wandering jumps when using y-based error on functions that jump far in x
                 bool wanderingStep = errorBasis == ErrorBasisType.FunctionDifference
                     && eaTolerance > 0
                     && absStep > Math.Max(10.0, eaTolerance * MaxWanderingStepRatio);
 
-                // Detect back-and-forth oscillation where steps flip sign and error isn't shrinking
                 bool oscillating = IsOscillatingWithoutProgress(recentSteps, recentErrors, eaTolerance);
 
                 if (wanderingStep || oscillating)
@@ -173,6 +179,7 @@ public sealed class SecantSolver
 
             prevXNew = xNew;
             prevFxNew = fxNew;
+
             currX1 = currX2;
             currX2 = xNew;
 
@@ -182,7 +189,7 @@ public sealed class SecantSolver
             if (meetsTolerance)
             {
                 converged = true;
-                status = $"Converged in {k} iteration(s) (Ea <= {eaTolerance}).";
+                status = $"Converged after {iterations.Count} iteration(s), at k = {k} (error <= {eaTolerance}).";
                 break;
             }
 

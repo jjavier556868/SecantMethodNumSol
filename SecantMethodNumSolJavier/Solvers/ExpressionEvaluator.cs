@@ -51,18 +51,18 @@ public sealed class ExpressionEvaluator
 
     private double ParseTerm(double x)
     {
-        double value = ParsePower(x);
+        double value = ParseUnary(x);
 
         while (true)
         {
             SkipWhitespace();
             if (Match('*'))
             {
-                value *= ParsePower(x);
+                value *= ParseUnary(x);
             }
             else if (Match('/'))
             {
-                double divisor = ParsePower(x);
+                double divisor = ParseUnary(x);
                 if (Math.Abs(divisor) < 1e-15)
                     throw new DivideByZeroException("Division by zero occurred while evaluating f(x).");
                 value /= divisor;
@@ -80,20 +80,6 @@ public sealed class ExpressionEvaluator
         return value;
     }
 
-    private double ParsePower(double x)
-    {
-        double baseVal = ParseUnary(x);
-        SkipWhitespace();
-
-        if (Match('^'))
-        {
-            double exponent = ParsePower(x);
-            return Math.Pow(baseVal, exponent);
-        }
-
-        return baseVal;
-    }
-
     private double ParseUnary(double x)
     {
         SkipWhitespace();
@@ -102,7 +88,21 @@ public sealed class ExpressionEvaluator
         if (Match('-'))
             return -ParseUnary(x);
 
-        return ParsePrimary(x);
+        return ParsePower(x);
+    }
+
+    private double ParsePower(double x)
+    {
+        double baseVal = ParsePrimary(x);
+        SkipWhitespace();
+
+        if (Match('^'))
+        {
+            double exponent = ParseUnary(x);
+            return Math.Pow(baseVal, exponent);
+        }
+
+        return baseVal;
     }
 
     private double ParsePrimary(double x)
